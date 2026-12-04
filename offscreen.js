@@ -1,5 +1,5 @@
 (() => {
-  const MODEL = "models/gemini-3.5-live-translate-preview";
+  const DEFAULT_MODEL = "gemini-3.5-live-translate-preview";
   const WS_BASE = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 
   let ws = null;
@@ -75,12 +75,13 @@
     nextPlay += buf.duration;
   }
 
-  async function start({ streamId, apiKey }) {
+  async function start({ streamId, apiKey, model }) {
     stop();
     if (!apiKey) {
       status("کلید Gemini را در پاپ‌آپ بگذار");
       return;
     }
+    const liveModel = "models/" + String(model || DEFAULT_MODEL).trim().replace(/^models\//, "");
     status("گرفتن صدای تب…");
     stream = await navigator.mediaDevices.getUserMedia({
       audio: {
@@ -110,7 +111,7 @@
     proc.connect(sink);
     sink.connect(inCtx.destination);
 
-    status("وصل به Gemini Live Translate…");
+    status("وصل به Gemini Live (" + liveModel.replace(/^models\//, "") + ")…");
     ws = new WebSocket(WS_BASE + "?key=" + encodeURIComponent(apiKey));
     ws.binaryType = "arraybuffer";
     await new Promise((resolve, reject) => {
@@ -119,12 +120,13 @@
     });
     ws.send(JSON.stringify({
       setup: {
-        model: MODEL,
+        model: liveModel,
         generationConfig: {
           responseModalities: ["AUDIO"],
           inputAudioTranscription: {},
           outputAudioTranscription: {},
-          translationConfig: { targetLanguageCode: "fa", echoTargetLanguage: false }
+          // echoTargetLanguage matches the official Live Translate sample
+          translationConfig: { targetLanguageCode: "fa", echoTargetLanguage: true }
         }
       }
     }));

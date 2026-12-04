@@ -1,9 +1,9 @@
-{
+﻿{
   "manifest_version": 3,
-  "name": "یوتیوب فارسی — اسکیپ تبلیغ + مترجم",
+  "name": "ÛŒÙˆØªÛŒÙˆØ¨ ÙØ§Ø±Ø³ÛŒ â€” Ø§Ø³Ú©ÛŒÙ¾ ØªØ¨Ù„ÛŒØº + Ù…ØªØ±Ø¬Ù…",
   "short_name": "YT Farsi",
-  "version": "1.4.4",
-  "description": "اسکیپ تبلیغ یوتیوب، زیرنویس فارسی و دوبله زنده با Gemini Live Translate",
+  "version": "1.4.5",
+  "description": "Ø§Ø³Ú©ÛŒÙ¾ ØªØ¨Ù„ÛŒØº ÛŒÙˆØªÛŒÙˆØ¨ØŒ Ø²ÛŒØ±Ù†ÙˆÛŒØ³ ÙØ§Ø±Ø³ÛŒ Ùˆ Ø¯ÙˆØ¨Ù„Ù‡ Ø²Ù†Ø¯Ù‡ Ø¨Ø§ Gemini Live Translate",
   "default_locale": "fa",
   "icons": {
     "16": "icons/icon16.png",
@@ -12,7 +12,7 @@
     "128": "icons/icon128.png"
   },
   "action": {
-    "default_title": "یوتیوب فارسی",
+    "default_title": "ÛŒÙˆØªÛŒÙˆØ¨ ÙØ§Ø±Ø³ÛŒ",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
@@ -44,3 +44,4 @@
     "gecko": { "id": "yt-farsi-helper@local", "strict_min_version": "121.0" }
   }
 }
+

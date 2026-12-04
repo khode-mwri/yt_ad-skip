@@ -6,11 +6,11 @@
 
 **اسکیپ تبلیغ · زیرنویس فارسی · دوبله زنده Gemini**
 
-افزونه‌ای برای کروم، ادج و فایرفاکس — Manifest V3 — نسخه **1.4.4**
+افزونه‌ای برای کروم، ادج و فایرفاکس — Manifest V3 — نسخه **1.4.5**
 
 <br />
 
-<img alt="Version" src="https://img.shields.io/badge/version-1.4.4-22c55e?style=for-the-badge" />
+<img alt="Version" src="https://img.shields.io/badge/version-1.4.5-22c55e?style=for-the-badge" />
 <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-4285F4?style=for-the-badge" />
 <img alt="License" src="https://img.shields.io/badge/license-personal-6b7280?style=for-the-badge" />
 
@@ -67,7 +67,7 @@
 |---|---|---|
 | **یوتیوب** (`tlang=fa`) | سریع‌ترین — کل ترک از پیش دانلود می‌شود | نمی‌خواهد |
 | **Google Translate** | فال‌بک اگر ترک فارسی یوتیوب نخوانده شد | نمی‌خواهد |
-| **Gemini 3.5 Flash-Lite** | ترجمه روان‌تر خط‌به‌خط | بله، در [AI Studio](https://aistudio.google.com/apikey) |
+| **Gemini** | ترجمه روان‌تر خط‌به‌خط — مدل در پاپ‌آپ قابل انتخاب | بله، در [AI Studio](https://aistudio.google.com/apikey) |
 
 اگر ویدیو زیرنویس نداشته باشد، افزونه می‌گوید «CC را روشن کن» یا از دوبله زنده استفاده کن.
 
@@ -84,9 +84,9 @@
 
 ### ۱) زیپ را بگیر
 
-از ریلیز **v1.4.4**:
+از ریلیز **v1.4.5**:
 
-https://github.com/khode-mwri/yt_ad-skip/releases/download/v1.4.4/yt-farsi-helper-v1.4.4.zip
+https://github.com/khode-mwri/yt_ad-skip/releases/download/v1.4.5/yt-farsi-helper-v1.4.5.zip
 
 یا آخرین کد `main`:
 
@@ -115,7 +115,11 @@ https://github.com/khode-mwri/yt_ad-skip/archive/refs/heads/main.zip
 1. کلید را از [aistudio.google.com/apikey](https://aistudio.google.com/apikey) بگیر
 2. روی آیکون افزونه بزن
 3. کلید را در فیلد **Gemini API** بگذار
-4. برای زیرنویس متنی: موتور را روی **Gemini Flash-Lite** بگذار
+4. برای زیرنویس متنی: موتور را روی **Gemini** بگذار و مدل را انتخاب کن:
+   - **Gemini 4 Hydrogen** — پیش‌فرض، سریع و ارزان (رایگان هم دارد)
+   - **Gemini 3.8 Flash** — هوشمندتر، کمی کندتر
+   - **Gemini 3.5 Flash-Lite** — ارزان‌ترین برای خط‌های کوتاه زیرنویس
+   - **Gemini 4 Carbon** — دقیق‌ترین، گران‌ترین
 5. برای دوبله: تیک **دوبله زنده Gemini Live Translate** را بزن و اجازه ضبط صدای تب را تأیید کن
 
 کلید فقط در `chrome.storage.local` مرورگر خودت می‌ماند. داخل ریپو نیست و هرگز commit نمی‌شود.
@@ -168,6 +172,7 @@ CC را روشن کن. بعض ویدیوها ترک ندارند.
 
 | نسخه | تغییر |
 |---|---|
+| **1.4.5** | مدل Gemini قابل انتخاب: 4 Hydrogen (پیش‌فرض)، 3.8 Flash، 3.5 Flash-Lite، 4 Carbon |
 | **1.4.4** | اسکیپ تک‌منبع شد، پرش اتفاقی ویدیو به آخر رفع شد، زیرنویس در فول‌اسکرین، شمارنده، دوبله |
 | **1.4.3** | Pause کاربر دیگر با Play اجباری لغو نمی‌شود |
 | **1.4.2** | تشخیص جدا دکمه Skip (آماده / شمارش / پریمیوم) |
@@ -205,10 +210,10 @@ Browser extension (Chrome / Edge / Firefox, Manifest V3) that:
 
 - Clicks YouTube **Skip** when the button is actually ready (not the countdown, not the Premium upsell)
 - Mutes and speeds unskippable ads up to 16×
-- Prefetches captions and shows Persian overlay (`tlang=fa`, Google Translate, or Gemini 3.5 Flash-Lite)
+- Prefetches captions and shows Persian overlay (`tlang=fa`, Google Translate, or a selectable Gemini model — 4 Hydrogen by default)
 - Optional **Gemini Live Translate** dubbing on Chrome/Edge only
 
-Latest zip: [v1.4.4](https://github.com/khode-mwri/yt_ad-skip/releases/tag/v1.4.4)
+Latest zip: [v1.4.5](https://github.com/khode-mwri/yt_ad-skip/releases/tag/v1.4.5)
 
 Load unpacked from the folder that contains `manifest.json`. Close and reopen the YouTube tab after install. API keys stay in `chrome.storage.local`.
 

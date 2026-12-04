@@ -31,10 +31,20 @@
       <select id="translatorEngine">
         <option value="youtube">سریع — یوتیوب</option>
         <option value="google">Google Translate</option>
-        <option value="gemini">Gemini Flash-Lite</option>
+        <option value="gemini">Gemini (مدل انتخابی)</option>
+      </select>
+    </label>
+    <label class="block">
+      <span>مدل Gemini برای زیرنویس</span>
+      <select id="textModel">
+        <option value="gemini-4-hydrogen">Gemini 4 Hydrogen — پیشنهادی</option>
+        <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
+        <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite — ارزان‌ترین</option>
+        <option value="gemini-4-carbon">Gemini 4 Carbon — دقیق‌ترین</option>
       </select>
     </label>
     <label class="block"><span>کلید Gemini API</span><input type="password" id="geminiApiKey" placeholder="AIza..." autocomplete="off" /></label>
+    <label class="block"><span>مدل دوبله زنده</span><input type="text" id="liveModel" placeholder="gemini-3.5-live-translate-preview" autocomplete="off" dir="ltr" /></label>
     <p class="hint">دوبله زنده فقط روی کروم/ادج کار می‌کند و کلید Gemini می‌خواهد. صدای اصلی کم می‌شود و ترجمه گفتاری چند ثانیه عقب پخش می‌شود.</p>
   </section>
   <footer>

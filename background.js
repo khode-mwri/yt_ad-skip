@@ -9,9 +9,13 @@ const DEFAULTS = {
   liveDub: false,
   fontSize: 22,
   skippedCount: 0,
-  translatorEngine: "youtube"
+  translatorEngine: "youtube",
+  textModel: "gemini-4-hydrogen",
+  liveModel: "gemini-3.5-live-translate-preview"
 };
-const GEMINI_MODEL = "gemini-3.5-flash-lite";
+// Defaults only - the popup stores overrides, so a new model id never needs a code change.
+const DEFAULT_TEXT_MODEL = "gemini-4-hydrogen";
+const DEFAULT_LIVE_MODEL = "gemini-3.5-live-translate-preview";
 
 chrome.runtime.onInstalled.addListener(async () => {
   const current = await chrome.storage.sync.get(null);
@@ -114,7 +118,8 @@ async function startLiveDub(tabId) {
     }
     await ensureOffscreen();
     const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: id });
-    await chrome.runtime.sendMessage({ type: "OFFSCREEN_START", streamId, apiKey: key });
+    const { liveModel } = await getEngineSettings();
+    await chrome.runtime.sendMessage({ type: "OFFSCREEN_START", streamId, apiKey: key, model: liveModel });
     dubState = "running";
   } catch (e) {
     relayToYoutubeTabs({ type: "DUB_STATUS", text: "دوبله شروع نشد: " + ((e && e.message) || e) });
@@ -234,15 +239,24 @@ async function fetchTimedText(url, tlang) {
   throw new Error(lastErr);
 }
 async function getEngineSettings() {
-  const sync = await chrome.storage.sync.get({ translatorEngine: "youtube" });
+  const sync = await chrome.storage.sync.get({ translatorEngine: "youtube", textModel: DEFAULT_TEXT_MODEL, liveModel: DEFAULT_LIVE_MODEL });
   const local = await chrome.storage.local.get({ geminiApiKey: "" });
-  return { engine: sync.translatorEngine || "youtube", apiKey: (local.geminiApiKey || "").trim() };
+  return {
+    engine: sync.translatorEngine || "youtube",
+    apiKey: (local.geminiApiKey || "").trim(),
+    textModel: cleanModelId(sync.textModel) || DEFAULT_TEXT_MODEL,
+    liveModel: cleanModelId(sync.liveModel) || DEFAULT_LIVE_MODEL
+  };
+}
+// Accept both "gemini-4-hydrogen" and "models/gemini-4-hydrogen".
+function cleanModelId(id) {
+  return String(id || "").trim().replace(/^models\//, "");
 }
 async function translateBatch(texts, forceFast) {
   const clean = (texts || []).map((t) => String(t || "").trim());
-  const { engine, apiKey } = await getEngineSettings();
+  const { engine, apiKey, textModel } = await getEngineSettings();
   if (!forceFast && engine === "gemini" && apiKey) {
-    try { return await translateGeminiMany(clean, apiKey); }
+    try { return await translateGeminiMany(clean, apiKey, textModel); }
     catch (e) { console.warn("[yt-farsi] Gemini failed, using Google Translate instead:", (e && e.message) || e); }
   }
   const out = [];
@@ -253,14 +267,14 @@ async function translateBatch(texts, forceFast) {
   }
   return out;
 }
-async function translateGeminiMany(texts, apiKey) {
+async function translateGeminiMany(texts, apiKey, model) {
   const results = new Array(texts.length).fill("");
   const pending = [];
   texts.forEach((t, i) => { if (!t) results[i] = ""; else pending.push(i); });
   for (let i = 0; i < pending.length; i += 20) {
     const idxs = pending.slice(i, i + 20);
     const payload = idxs.map((idx, n) => n + 1 + ". " + texts[idx]).join("\n");
-    const translated = await translateGemini("این خط‌ها را به فارسی روان ترجمه کن. هر خط را با همان شماره برگردان.\n" + payload, apiKey);
+    const translated = await translateGemini("این خط‌ها را به فارسی روان ترجمه کن. هر خط را با همان شماره برگردان.\n" + payload, apiKey, model);
     const map = parseNumbered(translated);
     idxs.forEach((idx, n) => { results[idx] = map[n + 1] || texts[idx]; });
   }
@@ -274,10 +288,11 @@ function parseNumbered(block) {
   });
   return map;
 }
-async function translateGemini(text, apiKey) {
+async function translateGemini(text, apiKey, model) {
   const q = (text || "").trim();
   if (!q) return "";
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/" + GEMINI_MODEL + ":generateContent?key=" + encodeURIComponent(apiKey);
+  const id = cleanModelId(model) || DEFAULT_TEXT_MODEL;
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/" + id + ":generateContent?key=" + encodeURIComponent(apiKey);
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

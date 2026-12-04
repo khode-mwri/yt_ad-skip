@@ -462,4 +462,45 @@ test("offscreen: captured audio is processed and forwarded", async () => {
   assert(reaches, "ScriptProcessorNode never reaches AudioContext.destination -> onaudioprocess never fires, no audio is captured");
 });
 
+// 12. The selected Gemini text model must be the one actually called.
+test("gemini engine: selected text model is used", async () => {
+  const env = makeDom({
+    html: "<html><body></body></html>",
+    url: "chrome-extension://test/b.html",
+    sync: { translatorEngine: "gemini", textModel: "gemini-3.8-flash" },
+    local: { geminiApiKey: "KEY" },
+  });
+  const win = env.win;
+  const urls = [];
+  win.fetch = async (url) => {
+    urls.push(String(url));
+    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: "1. سلام" }] } }] }) };
+  };
+  env.run("background.js");
+  const onMessage = env.listen.runtime[0];
+  const res = await new Promise((resolve) => onMessage({ type: "TRANSLATE", texts: ["hello"], fast: false }, {}, resolve));
+  env.done();
+  assert(res && res.ok, "translate failed: " + JSON.stringify(res));
+  assert(urls.length >= 1, "no Gemini request was made");
+  assert(/\/models\/gemini-3\.8-flash:generateContent/.test(urls[0]), "wrong model in request: " + urls[0]);
+});
+
+// 13. The selected live model must reach the offscreen page.
+test("live dub: selected live model is passed to offscreen", async () => {
+  const env = makeDom({
+    html: "<html><body></body></html>",
+    url: "chrome-extension://test/b.html",
+    sync: { liveModel: "models/gemini-custom-live" },
+    local: { geminiApiKey: "KEY" },
+  });
+  env.run("background.js");
+  const onMessage = env.listen.runtime[0];
+  await new Promise((resolve) => onMessage({ type: "START_LIVE_DUB" }, {}, resolve));
+  await sleep(200);
+  const start = env.calls.messages.find((m) => m.type === "OFFSCREEN_START");
+  env.done();
+  assert(start, "OFFSCREEN_START was never sent");
+  assert(start.model === "gemini-custom-live", "offscreen received model " + JSON.stringify(start.model));
+});
+
 await runAll();

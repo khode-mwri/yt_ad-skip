@@ -1,4 +1,4 @@
-const KEYS = ["skipAds", "muteAds", "speedAds", "translateSubs", "showOriginal", "liveDub", "fontSize", "translatorEngine"];
+const KEYS = ["skipAds", "muteAds", "speedAds", "translateSubs", "showOriginal", "liveDub", "fontSize", "translatorEngine", "textModel"];
 const DEFAULTS = {
   skipAds: true,
   muteAds: true,
@@ -8,7 +8,9 @@ const DEFAULTS = {
   liveDub: false,
   fontSize: 22,
   skippedCount: 0,
-  translatorEngine: "youtube"
+  translatorEngine: "youtube",
+  textModel: "gemini-4-hydrogen",
+  liveModel: "gemini-3.5-live-translate-preview"
 };
 
 function renderCount(value) {
@@ -26,7 +28,19 @@ function bind() {
         el.value = data[key];
         const fontVal = document.getElementById("fontVal");
         if (fontVal) fontVal.textContent = data[key];
-      } else if (el.tagName === "SELECT") el.value = data[key] || "youtube";
+      } else if (el.tagName === "SELECT") {
+        el.value = data[key] || el.options[0]?.value || "";
+        // A model id stored from an older/newer release stays selectable.
+        if (el.value !== data[key] && data[key]) {
+          const opt = document.createElement("option");
+          opt.value = data[key];
+          opt.textContent = data[key];
+          el.appendChild(opt);
+          el.value = data[key];
+        }
+      } else {
+        el.value = data[key] ?? "";
+      }
     });
     renderCount(data.skippedCount);
   });
@@ -61,5 +75,12 @@ function bind() {
   });
   const keyEl = document.getElementById("geminiApiKey");
   if (keyEl) keyEl.addEventListener("change", () => chrome.storage.local.set({ geminiApiKey: keyEl.value.trim() }));
+  const liveModelEl = document.getElementById("liveModel");
+  if (liveModelEl) {
+    liveModelEl.addEventListener("change", () => {
+      const v = liveModelEl.value.trim().replace(/^models\//, "");
+      chrome.storage.sync.set({ liveModel: v || DEFAULTS.liveModel });
+    });
+  }
 }
 document.addEventListener("DOMContentLoaded", bind);
