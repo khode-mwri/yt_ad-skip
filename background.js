@@ -69,8 +69,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "sync" || !changes.liveDub) return;
-  if (changes.liveDub.newValue) startLiveDub();
-  else stopLiveDub();
+  if (changes.liveDub.newValue) startLiveDub().catch(() => {});
+  else stopLiveDub().catch(() => {});
 });
 
 async function getYoutubeTabId(preferred) {
@@ -93,24 +93,39 @@ async function ensureOffscreen() {
   });
 }
 
+// Toggling liveDub reaches this file twice (popup writes storage, background
+// listens to storage) - keep capture strictly single-flight.
+let dubState = "idle"; // idle | starting | running
+
 async function startLiveDub(tabId) {
-  const { geminiApiKey } = await chrome.storage.local.get({ geminiApiKey: "" });
-  const key = (geminiApiKey || "").trim();
-  if (!key) {
-    relayToYoutubeTabs({ type: "DUB_STATUS", text: "کلید Gemini را در پاپ‌آپ بگذار" });
-    return;
+  if (dubState !== "idle") return;
+  dubState = "starting";
+  try {
+    const { geminiApiKey } = await chrome.storage.local.get({ geminiApiKey: "" });
+    const key = (geminiApiKey || "").trim();
+    if (!key) {
+      relayToYoutubeTabs({ type: "DUB_STATUS", text: "کلید Gemini را در پاپ‌آپ بگذار" });
+      return;
+    }
+    const id = await getYoutubeTabId(tabId);
+    if (!id) {
+      relayToYoutubeTabs({ type: "DUB_STATUS", text: "تب یوتیوب پیدا نشد" });
+      return;
+    }
+    await ensureOffscreen();
+    const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: id });
+    await chrome.runtime.sendMessage({ type: "OFFSCREEN_START", streamId, apiKey: key });
+    dubState = "running";
+  } catch (e) {
+    relayToYoutubeTabs({ type: "DUB_STATUS", text: "دوبله شروع نشد: " + ((e && e.message) || e) });
+    throw e;
+  } finally {
+    if (dubState === "starting") dubState = "idle";
   }
-  const id = await getYoutubeTabId(tabId);
-  if (!id) {
-    relayToYoutubeTabs({ type: "DUB_STATUS", text: "تب یوتیوب پیدا نشد" });
-    return;
-  }
-  await ensureOffscreen();
-  const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: id });
-  await chrome.runtime.sendMessage({ type: "OFFSCREEN_START", streamId, apiKey: key });
 }
 
 async function stopLiveDub() {
+  dubState = "idle";
   try { await chrome.runtime.sendMessage({ type: "OFFSCREEN_STOP" }); } catch (_) {}
   try {
     if (chrome.offscreen && (await chrome.offscreen.hasDocument?.())) await chrome.offscreen.closeDocument();
@@ -227,7 +242,8 @@ async function translateBatch(texts, forceFast) {
   const clean = (texts || []).map((t) => String(t || "").trim());
   const { engine, apiKey } = await getEngineSettings();
   if (!forceFast && engine === "gemini" && apiKey) {
-    try { return await translateGeminiMany(clean, apiKey); } catch (_) {}
+    try { return await translateGeminiMany(clean, apiKey); }
+    catch (e) { console.warn("[yt-farsi] Gemini failed, using Google Translate instead:", (e && e.message) || e); }
   }
   const out = [];
   const chunk = 12;
@@ -271,7 +287,11 @@ async function translateGemini(text, apiKey) {
       generationConfig: { temperature: 0.2, maxOutputTokens: 2048 }
     })
   });
-  if (!res.ok) throw new Error("gemini_http_" + res.status);
+  if (!res.ok) {
+    let detail = "";
+    try { detail = (await res.text()).slice(0, 200); } catch (_) {}
+    throw new Error("gemini_http_" + res.status + (detail ? " " + detail : ""));
+  }
   const data = await res.json();
   return (data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("").trim()) || q;
 }

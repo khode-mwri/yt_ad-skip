@@ -1,14 +1,6 @@
 (() => {
   "use strict";
 
-  const SKIP_SELECTORS = [
-    ".ytp-skip-ad-button", ".ytp-skip-ad-button__text",
-    ".ytp-ad-skip-button", ".ytp-ad-skip-button-modern",
-    ".ytp-ad-skip-button-container button",
-    ".ytp-ad-skip-button-slot button",
-    "button.ytp-skip-ad-button", "button.ytp-ad-skip-button-modern",
-    ".videoAdUiSkipButton"
-  ].join(",");
   const OVERLAY_AD_SELECTORS = [
     ".ytp-ad-overlay-close-button",
     ".ytp-ad-overlay-close-container button",
@@ -31,7 +23,8 @@
   };
 
   let settings = { ...DEFAULTS };
-  let adActive = false, userRate = 1, userMuted = false, userVolume = 1, lastSkipAt = 0, lastDismissAt = 0, lastPlayNudgeAt = 0;
+  let adActive = false, userRate = 1, userMuted = false, userVolume = 1, lastDismissAt = 0, lastPlayNudgeAt = 0;
+  let wasPlayingBeforeAd = false, userPauseRequested = false;
   let lastSpoken = "", lastCaptionKey = "", pendingCaption = "", captionSettleAt = 0;
   const cache = new Map();
   let overlayEl = null, observer = null, boundVideo = null;
@@ -96,22 +89,6 @@
     }
     try { el.click(); } catch (_) {}
   }
-  function findSkipButtons() {
-    const player = getPlayer() || document;
-    const found = new Set();
-    try {
-      player.querySelectorAll(SKIP_SELECTORS).forEach((b) => {
-        const btn = b.tagName === "BUTTON" || b.getAttribute("role") === "button" ? b : (b.querySelector("button") || b);
-        if (!isPremiumUpsell(btn)) found.add(btn);
-      });
-    } catch (_) {}
-    try {
-      player.querySelectorAll("button, [role='button']").forEach((b) => {
-        if (looksLikeSkip(b) && !isPremiumUpsell(b)) found.add(b);
-      });
-    } catch (_) {}
-    return [...found].filter((el) => isVisible(el));
-  }
   function dismissPremiumAndOverlays() {
     const now = Date.now();
     if (now - lastDismissAt < 900) return;
@@ -131,26 +108,24 @@
     });
     if (clicked) lastDismissAt = now;
   }
-  function jumpAdToEnd(video) {
-    if (!video || !video.duration || !isFinite(video.duration)) return false;
-    try {
-      if (video.duration - video.currentTime > 0.15) {
-        video.currentTime = Math.max(0, video.duration - 0.05);
-        return true;
-      }
-    } catch (_) {}
-    return false;
-  }
-  function clickPlayIfStuck(video) {
+  // Only resume playback that *we* interrupted: the content was playing when the
+  // ad started and the user has not asked for a pause. Otherwise leave the
+  // player alone - this was the "video starts itself again" bug.
+  function resumeAfterAd(video) {
+    if (!video || isAdPlaying()) return;
+    if (!video.paused) return;
+    if (userPauseRequested) return;
+    if (!wasPlayingBeforeAd) {
+      // Content was not playing when the ad started: only act when YouTube's own
+      // UI does not show a pause, i.e. the player is genuinely stuck.
+      const p = getPlayer();
+      if (!p || p.classList.contains("paused-mode") || p.classList.contains("unstarted-mode")) return;
+    }
     const now = Date.now();
     if (now - lastPlayNudgeAt < 900) return;
-    const player = getPlayer();
-    if (!player || isAdPlaying()) return;
     lastPlayNudgeAt = now;
-    if (video && video.paused) {
-      const p = video.play();
-      if (p && p.catch) p.catch(() => {});
-    }
+    const p = video.play();
+    if (p && p.catch) p.catch(() => {});
   }
   function bindVideo(video) {
     if (!video || video === boundVideo) return;
@@ -161,6 +136,7 @@
     }
     video.addEventListener("ratechange", () => { if (!adActive && video.playbackRate > 0 && video.playbackRate <= 2) userRate = video.playbackRate; });
     video.addEventListener("volumechange", () => { if (!adActive) { userMuted = video.muted; userVolume = video.volume; } });
+    video.addEventListener("play", () => { userPauseRequested = false; });
   }
   function restoreUserPlayback(video) {
     if (!video) return;
@@ -175,40 +151,39 @@
     dismissPremiumAndOverlays();
     if (playingAd && !adActive && video) {
       adActive = true;
+      wasPlayingBeforeAd = !video.paused;
       if (video.playbackRate && video.playbackRate <= 2) userRate = video.playbackRate;
       userMuted = video.muted; userVolume = video.volume;
       if (settings.muteAds) video.muted = true;
       if (settings.speedAds) { try { video.playbackRate = Math.min(16, Math.max(2, Number(settings.adSpeed) || 16)); } catch (_) {} }
     }
-    if (playingAd && settings.skipAds) {
-      const buttons = findSkipButtons();
-      if (buttons.length && Date.now() - lastSkipAt > 700) {
-        clickLikeHuman(buttons[0]);
-        jumpAdToEnd(video);
-        lastSkipAt = Date.now();
-        chrome.runtime.sendMessage({ type: "INCREMENT_SKIP" }).catch(() => {});
-      } else if (!buttons.length && video && video.currentTime > 4.8) {
-        jumpAdToEnd(video);
-      }
-    }
     if (!playingAd) {
       if (adActive && video) {
         adActive = false;
         restoreUserPlayback(video);
-        clickPlayIfStuck(video);
+        resumeAfterAd(video);
       } else if (video && video.playbackRate > 2) {
         restoreUserPlayback(video);
       }
     }
   }
 
+  // The overlay must live inside the player: in fullscreen everything outside the
+  // fullscreen element is simply not painted, so a body-level overlay vanished.
+  function overlayHost() {
+    const fsEl = document.fullscreenElement;
+    if (fsEl && fsEl.nodeType === 1) return fsEl.tagName === "VIDEO" ? (fsEl.parentElement || document.body) : fsEl;
+    return getPlayer() || document.body || document.documentElement;
+  }
   function ensureOverlay() {
-    if (overlayEl && document.body.contains(overlayEl)) return overlayEl;
-    overlayEl = document.createElement("div");
-    overlayEl.id = "ytfarsi-overlay";
-    overlayEl.innerHTML = '<div class="ytfarsi-status"></div><div class="ytfarsi-orig"></div><div class="ytfarsi-fa"></div>';
-    (document.body || document.documentElement).appendChild(overlayEl);
-    applyOverlayStyle();
+    if (!overlayEl || !overlayEl.isConnected) {
+      overlayEl = document.createElement("div");
+      overlayEl.id = "ytfarsi-overlay";
+      overlayEl.innerHTML = '<div class="ytfarsi-status"></div><div class="ytfarsi-orig"></div><div class="ytfarsi-fa"></div>';
+      applyOverlayStyle();
+    }
+    const host = overlayHost();
+    if (host && overlayEl.parentNode !== host) host.appendChild(overlayEl);
     return overlayEl;
   }
   function applyOverlayStyle() {
@@ -235,8 +210,8 @@
   function getVideoId() {
     const u = new URL(location.href);
     if (u.pathname === "/watch") return u.searchParams.get("v") || "";
-    const short = u.pathname.match(/^\/shorts\/([^/?]+)/);
-    return short ? short[1] : "";
+    const id = u.pathname.match(/^\/(?:shorts|live|embed)\/([^/?]+)/);
+    return id ? id[1] : "";
   }
   function extractJsonAfter(source, marker) {
     const i = source.indexOf(marker);
@@ -437,6 +412,28 @@
     else if (useLiveFallback) handleLiveCaption();
   }
   function tick() { try { handleAds(); } catch (_) {} try { handleCaptions(); } catch (_) {} }
+
+  // Know when the pause was the user's idea (play/pause button, k or space).
+  function markUserControl() {
+    const player = getPlayer();
+    const video = getVideo();
+    const paused = (video && video.paused) || !!(player && (player.classList.contains("paused-mode") || player.classList.contains("unstarted-mode")));
+    userPauseRequested = !paused;
+  }
+  document.addEventListener("click", (ev) => {
+    const t = ev.target;
+    if (!t || !t.closest) return;
+    if (!t.closest(".ytp-play-button, .ytp-large-play-button, [data-title-no-tooltip='Pause'], [data-title-no-tooltip='Play']")) return;
+    markUserControl();
+  }, true);
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key !== "k" && ev.key !== " " && ev.code !== "Space") return;
+    const tag = (ev.target && ev.target.tagName) || "";
+    if (/^(input|textarea|select)$/i.test(tag) || (ev.target && ev.target.isContentEditable)) return;
+    markUserControl();
+  }, true);
+  document.addEventListener("fullscreenchange", () => { if (overlayEl) { try { ensureOverlay(); } catch (_) {} } }, true);
+
   function startObserver() {
     if (observer) observer.disconnect();
     observer = new MutationObserver(() => handleAds());
@@ -447,7 +444,7 @@
   document.addEventListener("yt-navigate-finish", () => {
     lastCaptionKey = ""; pendingCaption = ""; lastSpoken = "";
     cueList = []; cueIndex = 0; activeVideoId = ""; captionState = ""; useLiveFallback = false; loadToken += 1;
-    adActive = false; boundVideo = null; hideOverlay();
+    adActive = false; boundVideo = null; wasPlayingBeforeAd = false; userPauseRequested = false; hideOverlay();
     const video = getVideo();
     if (video && video.playbackRate > 2) restoreUserPlayback(video);
     setTimeout(startObserver, 200);

@@ -1,4 +1,4 @@
-const KEYS = ["skipAds","muteAds","speedAds","translateSubs","showOriginal","liveDub","fontSize","skippedCount","translatorEngine"];
+const KEYS = ["skipAds", "muteAds", "speedAds", "translateSubs", "showOriginal", "liveDub", "fontSize", "translatorEngine"];
 const DEFAULTS = {
   skipAds: true,
   muteAds: true,
@@ -11,37 +11,50 @@ const DEFAULTS = {
   translatorEngine: "youtube"
 };
 
+function renderCount(value) {
+  const el = document.getElementById("skippedCount");
+  if (el) el.textContent = String(Math.max(0, Number(value) || 0));
+}
+
 function bind() {
-  chrome.storage.sync.get(DEFAULTS, (data) => {
+  chrome.storage.sync.get({ ...DEFAULTS, skippedCount: 0 }, (data) => {
     KEYS.forEach((key) => {
       const el = document.getElementById(key);
-      if (!el) {
-        if (key === "skippedCount") document.getElementById("skippedCount").textContent = data.skippedCount || 0;
-        return;
-      }
+      if (!el) return;
       if (el.type === "checkbox") el.checked = !!data[key];
       else if (el.type === "range") {
         el.value = data[key];
-        document.getElementById("fontVal").textContent = data[key];
+        const fontVal = document.getElementById("fontVal");
+        if (fontVal) fontVal.textContent = data[key];
       } else if (el.tagName === "SELECT") el.value = data[key] || "youtube";
     });
+    renderCount(data.skippedCount);
   });
   chrome.storage.local.get({ geminiApiKey: "" }, ({ geminiApiKey }) => {
     const el = document.getElementById("geminiApiKey");
     if (el) el.value = geminiApiKey || "";
   });
+  // Live counter: the service worker bumps skippedCount after every ad.
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "sync" && Object.prototype.hasOwnProperty.call(changes, "skippedCount")) renderCount(changes.skippedCount.newValue);
+  });
   KEYS.forEach((key) => {
     const el = document.getElementById(key);
-    if (!el || key === "skippedCount") return;
+    if (!el) return;
     el.addEventListener("change", () => {
       const value = el.type === "checkbox" ? el.checked : el.type === "range" ? Number(el.value) : el.value;
+      // liveDub is started/stopped by background.js through storage.onChanged;
+      // sending a second START here would capture the tab twice.
       chrome.storage.sync.set({ [key]: value });
-      if (key === "fontSize") document.getElementById("fontVal").textContent = value;
-      if (key === "liveDub") chrome.runtime.sendMessage({ type: value ? "START_LIVE_DUB" : "STOP_LIVE_DUB" });
+      if (key === "fontSize") {
+        const fontVal = document.getElementById("fontVal");
+        if (fontVal) fontVal.textContent = value;
+      }
     });
     el.addEventListener("input", () => {
       if (el.type === "range") {
-        document.getElementById("fontVal").textContent = el.value;
+        const fontVal = document.getElementById("fontVal");
+        if (fontVal) fontVal.textContent = el.value;
         chrome.storage.sync.set({ fontSize: Number(el.value) });
       }
     });

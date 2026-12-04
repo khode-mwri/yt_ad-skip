@@ -6,6 +6,7 @@
   let stream = null;
   let proc = null;
   let srcNode = null;
+  let monitor = null;
   let inCtx = null;
   let outCtx = null;
   let nextPlay = 0;
@@ -58,7 +59,9 @@
 
   function playPcm24(u8) {
     if (!u8 || u8.length < 4) return;
-    const samples = new Int16Array(u8.buffer, u8.byteOffset, Math.floor(u8.byteLength / 2));
+    // Int16Array needs an even byte offset; slice() when the view is unaligned.
+    const bytes = u8.byteOffset % 2 === 0 ? u8 : u8.slice();
+    const samples = new Int16Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 2));
     if (!outCtx) outCtx = new AudioContext({ sampleRate: 24000 });
     const buf = outCtx.createBuffer(1, samples.length, 24000);
     const ch = buf.getChannelData(0);
@@ -90,9 +93,22 @@
     });
     inCtx = new AudioContext();
     srcNode = inCtx.createMediaStreamSource(stream);
+    // Chrome stops playing captured tab audio to the user, so monitor it back
+    // quietly. Without this the video goes silent as soon as dub is enabled.
+    monitor = inCtx.createGain();
+    monitor.gain.value = 0.22;
+    srcNode.connect(monitor);
+    monitor.connect(inCtx.destination);
+
+    // A ScriptProcessorNode only runs when its graph reaches the destination.
+    // Without the silent sink below, onaudioprocess never fires and no audio is
+    // ever sent to Gemini.
     proc = inCtx.createScriptProcessor(4096, 1, 1);
     srcNode.connect(proc);
-    proc.connect(inCtx.createGain());
+    const sink = inCtx.createGain();
+    sink.gain.value = 0;
+    proc.connect(sink);
+    sink.connect(inCtx.destination);
 
     status("وصل به Gemini Live Translate…");
     ws = new WebSocket(WS_BASE + "?key=" + encodeURIComponent(apiKey));
@@ -113,12 +129,27 @@
       }
     }));
 
-    ws.onmessage = (ev) => {
+    let setupTimer = setTimeout(() => {
+      if (ready) return;
+      status("Gemini جواب نداد — مدل یا کلید را چک کن");
+      try { ws && ws.close(); } catch (_) {}
+    }, 9000);
+    ws.onmessage = async (ev) => {
       let data = ev.data;
-      if (typeof data !== "string") return;
+      if (typeof data !== "string") {
+        try { data = data instanceof Blob ? await data.text() : new TextDecoder().decode(data); }
+        catch (_) { return; }
+      }
       let msg;
       try { msg = JSON.parse(data); } catch (_) { return; }
+      if (msg.error) {
+        clearTimeout(setupTimer);
+        status("Gemini: " + (msg.error.message || msg.error.status || "خطای نامشخص"));
+        try { ws && ws.close(); } catch (_) {}
+        return;
+      }
       if (msg.setupComplete) {
+        clearTimeout(setupTimer);
         ready = true;
         status("دوبله زنده روشن است");
       }
@@ -156,8 +187,10 @@
     ws = null;
     try { proc && proc.disconnect(); } catch (_) {}
     try { srcNode && srcNode.disconnect(); } catch (_) {}
+    try { monitor && monitor.disconnect(); } catch (_) {}
     try { stream && stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
     try { inCtx && inCtx.close(); } catch (_) {}
-    proc = null; srcNode = null; stream = null; inCtx = null; nextPlay = 0;
+    try { outCtx && outCtx.close(); } catch (_) {}
+    proc = null; srcNode = null; monitor = null; stream = null; inCtx = null; outCtx = null; nextPlay = 0;
   }
 })();
