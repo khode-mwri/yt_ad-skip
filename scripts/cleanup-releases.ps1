@@ -79,7 +79,11 @@ if ($DeleteRuns) {
   $cutoff = (Get-Date).ToUniversalTime().AddDays(-$RunDays)
   foreach ($run in $runs.workflow_runs) {
     if ($run.status -ne 'completed') { continue }
-    if ([datetime]$run.created_at -gt $cutoff) { continue }
+    if ($keepSet.ContainsKey($run.head_branch)) { continue } # keep runs of kept tags
+    # Compare in UTC: GitHub returns "…Z", which PowerShell would otherwise parse
+    # as local time and skip nothing (or everything) depending on the time zone.
+    $created = ([datetimeoffset]$run.created_at).UtcDateTime
+    if ($created -gt $cutoff) { continue }
     if ($Apply) {
       Invoke-RestMethod -Method Delete "$api/actions/runs/$($run.id)" -Headers $headers | Out-Null
       Write-Host "deleted run $($run.id) ($($run.created_at))"
