@@ -6,11 +6,11 @@
 
 **اسکیپ تبلیغ · زیرنویس فارسی · دوبله زنده Gemini**
 
-افزونه‌ای برای کروم، ادج و فایرفاکس — Manifest V3 — نسخه **1.4.5**
+افزونه‌ای برای کروم، ادج و فایرفاکس — Manifest V3 — نسخه **1.4.6**
 
 <br />
 
-<img alt="Version" src="https://img.shields.io/badge/version-1.4.5-22c55e?style=for-the-badge" />
+<img alt="Version" src="https://img.shields.io/badge/version-1.4.6-22c55e?style=for-the-badge" />
 <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-4285F4?style=for-the-badge" />
 <img alt="License" src="https://img.shields.io/badge/license-personal-6b7280?style=for-the-badge" />
 
@@ -84,9 +84,9 @@
 
 ### ۱) زیپ را بگیر
 
-از ریلیز **v1.4.5**:
+از ریلیز **v1.4.6**:
 
-https://github.com/khode-mwri/yt_ad-skip/releases/download/v1.4.5/yt-farsi-helper-v1.4.5.zip
+https://github.com/khode-mwri/yt_ad-skip/releases/download/v1.4.6/yt-farsi-helper-v1.4.6.zip
 
 یا آخرین کد `main`:
 
@@ -109,6 +109,20 @@ https://github.com/khode-mwri/yt_ad-skip/archive/refs/heads/main.zip
 3. فایل `manifest.json` را انتخاب کن
 
 فایرفاکس ۱۲۱ یا بالاتر لازم است. دوبله زنده روی فایرفاکس فعال نیست؛ اسکیپ تبلیغ و زیرنویس متنی کار می‌کند.
+
+## انتشار در فروشگاه ادج (یک‌بار)
+
+برای اینکه افزونه بدون Developer mode و با آپدیت خودکار نصب شود:
+
+1. در [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/public/login?ref=dd) با حساب مایکروسافت وارد شو و برنامهٔ Edge را فعال کن (رایگان).
+2. بستهٔ آپلود را بساز: `npm run store` → `dist/yt-farsi-helper-v<version>-store.zip`
+3. **Create new extension** → همان زیپ را آپلود کن.
+4. فرم‌ها را با متن‌های آمادهٔ [store/LISTING.md](store/LISTING.md) پر کن: هدف واحد، توجیه هر مجوز، «remote code: No»، افشای داده، و یادداشت برای تستر.
+5. آیکون فروشگاه: `store/logo-300.png` (۳۰۰×۳۰۰). تبلیغ ۴۴۰×۲۸۰ و ۱۴۰۰×۵۶۰ هم ساخته شده است.
+6. URL سیاست حریم خصوصی: `https://github.com/khode-mwri/yt_ad-skip/blob/main/PRIVACY.md`
+7. **Publish** — بازبینی معمولاً تا چند روز کاری.
+
+این بسته با زیپ ریلیز فرق دارد: فقط فایل‌های اجرایی را دارد، کلید مخصوص فایرفاکس (`browser_specific_settings`) را حذف می‌کند، و نام/توضیح مانیفست از `__MSG_…__` خوانده می‌شود تا Partner Center هر دو زبان `fa` و `en` را تشخیص بدهد.
 
 ## تنظیم Gemini
 
@@ -172,6 +186,7 @@ CC را روشن کن. بعض ویدیوها ترک ندارند.
 
 | نسخه | تغییر |
 |---|---|
+| **1.4.6** | نام و توضیح مانیفست چندزبانه شد (رفع خرابی انکودینگ ۱.۴.۵)، بستهٔ آمادهٔ فروشگاه ادج |
 | **1.4.5** | مدل Gemini قابل انتخاب: 4 Hydrogen (پیش‌فرض)، 3.8 Flash، 3.5 Flash-Lite، 4 Carbon |
 | **1.4.4** | اسکیپ تک‌منبع شد، پرش اتفاقی ویدیو به آخر رفع شد، زیرنویس در فول‌اسکرین، شمارنده، دوبله |
 | **1.4.3** | Pause کاربر دیگر با Play اجباری لغو نمی‌شود |
@@ -213,7 +228,7 @@ Browser extension (Chrome / Edge / Firefox, Manifest V3) that:
 - Prefetches captions and shows Persian overlay (`tlang=fa`, Google Translate, or a selectable Gemini model — 4 Hydrogen by default)
 - Optional **Gemini Live Translate** dubbing on Chrome/Edge only
 
-Latest zip: [v1.4.5](https://github.com/khode-mwri/yt_ad-skip/releases/tag/v1.4.5)
+Latest zip: [v1.4.6](https://github.com/khode-mwri/yt_ad-skip/releases/tag/v1.4.6)
 
 Load unpacked from the folder that contains `manifest.json`. Close and reopen the YouTube tab after install. API keys stay in `chrome.storage.local`.
 

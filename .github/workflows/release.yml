@@ -34,7 +34,7 @@ jobs:
       - name: Build zip
         run: |
           zip -r yt-farsi-helper-${{ steps.ver.outputs.tag }}.zip . \
-            -x ".git/*" ".github/*" "*.zip" "node_modules/*" "package*.json"
+            -x ".git/*" ".github/*" "*.zip" "node_modules/*" "package*.json" "store/*" "dist/*"
           unzip -l yt-farsi-helper-${{ steps.ver.outputs.tag }}.zip | grep icons
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

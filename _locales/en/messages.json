@@ -1,4 +1,7 @@
 {
-  "extName": { "message": "YouTube Farsi — Ad Skip + Translator" },
-  "extDesc": { "message": "Auto-skip YouTube ads and translate captions to Persian" }
+  "extensionName": { "message": "YouTube Farsi — Ad Skip + Translator" },
+  "extensionTitle": { "message": "YouTube Farsi" },
+  "extensionDescription": {
+    "message": "YouTube Farsi is a lightweight YouTube helper: it clicks the Skip button on skippable ads, mutes and speeds up unskippable ads up to 16x, closes YouTube Premium banners and popups, and shows Persian subtitles over the video itself - from YouTube's own Persian track, Google Translate, or Gemini. Optional Gemini Live Translate dubbing turns the tab audio into spoken Persian. Your API key never leaves your browser."
+  }
 }

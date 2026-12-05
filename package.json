@@ -1,14 +1,14 @@
-﻿{
+{
   "name": "yt-farsi-helper",
-  "version": "1.4.5",
+  "version": "1.4.6",
   "private": true,
   "type": "module",
-  "description": "YouTube Farsi â€” ad skip, Persian captions, Gemini live dubbing",
+  "description": "YouTube Farsi — ad skip, Persian captions, Gemini live dubbing",
   "scripts": {
-    "test": "node scripts/test-skip.mjs && node scripts/test-behavior.mjs"
+    "test": "node scripts/test-skip.mjs && node scripts/test-behavior.mjs",
+    "store": "node scripts/build-store-package.mjs"
   },
   "devDependencies": {
     "jsdom": "^31.0.1"
   }
 }
-
