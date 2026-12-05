@@ -10,7 +10,7 @@
 
 <br />
 
-<img alt="Version" src="https://img.shields.io/badge/version-1.4.6-22c55e?style=for-the-badge" />
+<img alt="Version" src="https://img.shields.io/badge/version-1.4.7-22c55e?style=for-the-badge" />
 <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-4285F4?style=for-the-badge" />
 <img alt="License" src="https://img.shields.io/badge/license-personal-6b7280?style=for-the-badge" />
 
@@ -41,7 +41,7 @@
 
 1. **تبلیغ** را اگر دکمه Skip داشت اتوماتیک رد می‌کند. اگر تبلیغ غیرقابل‌اسکیپ باشد، بی‌صدا و با سرعت تا ۱۶برابر رد می‌شود.
 2. **زیرنویس فارسی** را روی خود ویدیو نشان می‌دهد. اگر ویدیو ترک زیرنویس داشته باشد، همه خط‌ها از پیش دانلود و همگام با پخش نمایش داده می‌شوند.
-3. **دوبله زنده** (اختیاری) صدای تب را با مدل `gemini-3.5-live-translate-preview` به فارسی ترجمه و پخش می‌کند.
+3. **دوبله زنده** (اختیاری) صدای تب را با مدل `gemini-4-live-translate` به فارسی ترجمه و پخش می‌کند.
 
 این افزونه بلاکر تبلیغ نیست. تبلیغ همچنان لود می‌شود؛ فقط سریع‌تر یا با دکمه Skip رد می‌شود.
 
@@ -73,7 +73,7 @@
 
 ### دوبله زنده
 
-- مدل: `gemini-3.5-live-translate-preview`
+- مدل: `gemini-4-live-translate`
 - فقط **کروم و ادج** (نیاز به `tabCapture` + `offscreen`)
 - صدای تب گرفته می‌شود و ترجمه گفتاری فارسی پخش می‌شود
 - معمولاً **۲ تا ۴ ثانیه** عقب از گوینده است (محدودیت خود مدل)
@@ -86,7 +86,7 @@
 
 از ریلیز **v1.4.6**:
 
-https://github.com/khode-mwri/yt_ad-skip/releases/download/v1.4.6/yt-farsi-helper-v1.4.6.zip
+https://github.com/khode-mwri/yt_ad-skip/releases/download/v1.4.7/yt-farsi-helper-v1.4.7.zip
 
 یا آخرین کد `main`:
 
@@ -186,6 +186,7 @@ CC را روشن کن. بعض ویدیوها ترک ندارند.
 
 | نسخه | تغییر |
 |---|---|
+| **1.4.7** | دوبله پیش‌فرض روی `gemini-4-live-translate` و رفع کانفیگ ردشدهٔ Live API؛ زیرنویس: هم‌ترازی زمانی ترک فارسی، ترجمهٔ خط‌های جاافتاده، صف خطوط CC زنده |
 | **1.4.6** | نام و توضیح مانیفست چندزبانه شد (رفع خرابی انکودینگ ۱.۴.۵)، بستهٔ آمادهٔ فروشگاه ادج |
 | **1.4.5** | مدل Gemini قابل انتخاب: 4 Hydrogen (پیش‌فرض)، 3.8 Flash، 3.5 Flash-Lite، 4 Carbon |
 | **1.4.4** | اسکیپ تک‌منبع شد، پرش اتفاقی ویدیو به آخر رفع شد، زیرنویس در فول‌اسکرین، شمارنده، دوبله |
@@ -228,7 +229,7 @@ Browser extension (Chrome / Edge / Firefox, Manifest V3) that:
 - Prefetches captions and shows Persian overlay (`tlang=fa`, Google Translate, or a selectable Gemini model — 4 Hydrogen by default)
 - Optional **Gemini Live Translate** dubbing on Chrome/Edge only
 
-Latest zip: [v1.4.6](https://github.com/khode-mwri/yt_ad-skip/releases/tag/v1.4.6)
+Latest zip: [v1.4.7](https://github.com/khode-mwri/yt_ad-skip/releases/tag/v1.4.7)
 
 Load unpacked from the folder that contains `manifest.json`. Close and reopen the YouTube tab after install. API keys stay in `chrome.storage.local`.
 

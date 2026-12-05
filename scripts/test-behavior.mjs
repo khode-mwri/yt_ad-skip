@@ -438,6 +438,18 @@ test("offscreen: captured audio is processed and forwarded", async () => {
   const ws = sent.find((x) => x instanceof FakeWS);
   assert(ws, "no websocket was opened");
   assert(/generativelanguage/.test(ws.url), "websocket does not point at the Live API");
+
+  // The setup frame must match the schema the API accepts. Nesting the
+  // transcription configs inside generationConfig makes the server close the
+  // socket, which is why dubbing used to stay silent.
+  const setupFrame = sent.find((x) => typeof x === "string" && x.includes('"setup"'));
+  assert(setupFrame, "no setup frame was sent");
+  const setupJson = JSON.parse(setupFrame).setup;
+  assert(setupJson.model === "models/gemini-4-live-translate", "default live model is " + setupJson.model);
+  assert(setupJson.generationConfig.translationConfig.targetLanguageCode === "fa", "translationConfig is missing");
+  assert(setupJson.generationConfig.inputAudioTranscription === undefined, "inputAudioTranscription must not be nested in generationConfig");
+  assert(setupJson.inputAudioTranscription !== undefined, "inputAudioTranscription must be a sibling of generationConfig");
+  assert(setupJson.outputAudioTranscription !== undefined, "outputAudioTranscription must be a sibling of generationConfig");
   // server says setup complete, then a chunk of audio arrives
   ws.onmessage({ data: JSON.stringify({ setupComplete: {} }) });
   const proc = graph.edges.find((e) => e[0] === "script");
@@ -501,6 +513,77 @@ test("live dub: selected live model is passed to offscreen", async () => {
   env.done();
   assert(start, "OFFSCREEN_START was never sent");
   assert(start.model === "gemini-custom-live", "offscreen received model " + JSON.stringify(start.model));
+});
+
+// 14. A source line without a Persian counterpart must be translated, never
+//     shown in the source language (index matching used to leak English lines).
+test("captions: untranslated line is never shown in the source language", async () => {
+  const env = makeDom({
+    html: PLAYER_HTML({}),
+    sync: { translateSubs: true },
+    sendMessage(msg) {
+      if (msg.type === "FETCH_TIMEDTEXT") {
+        if (msg.tlang === "fa") return { ok: true, cues: [{ start: 0, end: 3, text: "سلام" }, { start: 6, end: 9, text: "خداحافظ" }] };
+        return { ok: true, cues: [{ start: 0, end: 3, text: "hello" }, { start: 3, end: 6, text: "middle line" }, { start: 6, end: 9, text: "goodbye" }] };
+      }
+      if (msg.type === "TRANSLATE") return { ok: true, translations: msg.texts.map(() => "متن ترجمه‌شده") };
+      return { ok: true };
+    },
+  });
+  const win = env.win;
+  win.document.querySelector("#movie_player").getPlayerResponse = () => ({
+    videoDetails: { videoId: "abc123XYZ" },
+    captions: { playerCaptionsTracklistRenderer: { captionTracks: [{ languageCode: "en", baseUrl: "https://www.youtube.com/api/timedtext?v=abc123XYZ&lang=en" }] } },
+  });
+  const m = media(win.document.querySelector("video"), { duration: 60, currentTime: 3.5 });
+  env.run("content.js");
+  await sleep(1200);
+  m.s.currentTime = 4;
+  await sleep(500);
+  const fa = win.document.querySelector("#ytfarsi-overlay .ytfarsi-fa");
+  const text = fa ? fa.textContent.trim() : "";
+  env.done();
+  assert(!/middle line|hello|goodbye/i.test(text), `source text leaked into the Persian line: "${text}"`);
+  assert(text.includes("متن ترجمه"), `missing line was not translated (overlay="${text}")`);
+});
+
+// 15. Live-CC fallback: a line replaced before it "settles" must still be
+//     translated instead of being dropped.
+test("captions: quickly replaced live line is still translated", async () => {
+  const asked = [];
+  const html = PLAYER_HTML({}).replace(
+    '<div class="ytp-caption-window-container"></div>',
+    '<div class="ytp-caption-window-container"><span class="ytp-caption-segment" id="cc"></span></div>'
+  );
+  const env = makeDom({
+    html,
+    sync: { translateSubs: true },
+    sendMessage(msg) {
+      if (msg.type === "FETCH_TIMEDTEXT") return { ok: false, cues: [] };
+      if (msg.type === "TRANSLATE") { asked.push(...msg.texts); return { ok: true, translations: msg.texts.map((t) => "fa:" + t) }; }
+      return { ok: true };
+    },
+  });
+  const win = env.win;
+  win.document.querySelector("#movie_player").getPlayerResponse = () => ({
+    videoDetails: { videoId: "abc123XYZ" },
+    captions: { playerCaptionsTracklistRenderer: { captionTracks: [{ languageCode: "en", baseUrl: "https://www.youtube.com/api/timedtext?v=abc123XYZ&lang=en" }] } },
+  });
+  media(win.document.querySelector("video"), { duration: 600, currentTime: 1 });
+  env.run("content.js");
+  await sleep(900);
+  const cc = win.document.getElementById("cc");
+  cc.textContent = "hello";
+  await sleep(220);
+  cc.textContent = "hello there";
+  await sleep(220);
+  cc.textContent = "goodbye now";
+  await sleep(900);
+  const fa = win.document.querySelector("#ytfarsi-overlay .ytfarsi-fa");
+  const shown = fa ? fa.textContent.trim() : "";
+  env.done();
+  assert(asked.includes("hello there"), `superseded line was dropped (asked: ${JSON.stringify(asked)})`);
+  assert(!/^(hello|goodbye)/.test(shown), `overlay kept the source language: "${shown}"`);
 });
 
 await runAll();

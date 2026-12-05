@@ -291,9 +291,26 @@
     return ans;
   }
 
+  // Persian lines are matched to the source track by time, not by index: the two
+  // tracks can be split into a different number of lines, and index matching used
+  // to show untranslated English on some lines.
+  function nearestStartFn(starts) {
+    return (start) => {
+      let lo = 0, hi = starts.length - 1, best = -1, bestDelta = Infinity;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        const delta = Math.abs(starts[mid] - start);
+        if (delta < bestDelta) { bestDelta = delta; best = mid; }
+        if (starts[mid] < start) lo = mid + 1;
+        else if (starts[mid] > start) hi = mid - 1;
+        else break;
+      }
+      return best;
+    };
+  }
+
   async function refineAroundPlayhead(token) {
     const engine = settings.translatorEngine || "youtube";
-    if (engine === "youtube") return;
     const video = getVideo();
     const t = video ? video.currentTime || 0 : 0;
     const start = nearestIndex(t);
@@ -301,14 +318,19 @@
     const need = [];
     const seen = new Set();
     slice.forEach((c) => {
-      if (c.text && !seen.has(c.text) && !cache.has(c.text)) { seen.add(c.text); need.push(c.text); }
+      if (!c.text) return;
+      if (engine === "youtube" && c.fa) return; // already Persian (track or cache)
+      if (cache.has(c.text)) { c.fa = cache.get(c.text); return; }
+      if (seen.has(c.text)) return;
+      seen.add(c.text); need.push(c.text);
     });
     if (!need.length) return;
     try {
       const tr = await chrome.runtime.sendMessage({ type: "TRANSLATE", texts: need, fast: engine !== "gemini" });
       if (token !== loadToken || !tr?.ok) return;
       need.forEach((src, n) => {
-        const val = tr.translations?.[n] || src;
+        const val = tr.translations?.[n] || "";
+        if (!val) return;
         cache.set(src, val);
         cueList.forEach((c) => { if (c.text === src) c.fa = val; });
       });
@@ -347,13 +369,19 @@
       return;
     }
     const base = orig.length ? orig : fa;
-    cueList = base.map((c, i) => {
-      const faLine = fa[i] && Math.abs((fa[i].start || 0) - c.start) < 0.45 ? fa[i].text : (fa[i]?.text || c.text);
-      return { start: c.start, end: c.end, text: c.text, fa: faLine || c.text };
+    const faStarts = alreadyFa ? [] : fa.map((c) => c.start || 0);
+    const matchFa = faStarts.length ? nearestStartFn(faStarts) : null;
+    cueList = base.map((c) => {
+      let faLine = "";
+      if (alreadyFa) faLine = c.text;
+      else if (matchFa) {
+        const idx = matchFa(c.start || 0);
+        const cand = fa[idx];
+        // 0.9s is loose enough for restructured lines but rejects a wrong match.
+        if (cand && Math.abs((cand.start || 0) - (c.start || 0)) < 0.9) faLine = cand.text;
+      }
+      return { start: c.start, end: c.end, text: c.text, fa: faLine };
     });
-    if (!orig.length && fa.length) {
-      cueList = fa.map((c) => ({ start: c.start, end: c.end, text: c.text, fa: c.text }));
-    }
     setCaptionState(cueList.length + " خط آماده — همگام با پخش");
     setTimeout(() => { if (captionState.includes("همگام")) setCaptionState(""); }, 2200);
     refineAroundPlayhead(token).catch(() => {});
@@ -376,19 +404,42 @@
     const pw = prev.split(/\s+/), nw = next.split(/\s+/);
     return nw.length > pw.length && next.startsWith(pw.slice(0, -1).join(" "));
   }
-  async function handleLiveCaption() {
-    const original = readNativeCaption();
-    if (!original || original === lastCaptionKey) return;
-    const now = Date.now();
-    if (isGrowingCaption(pendingCaption || lastCaptionKey, original) || original !== pendingCaption) {
-      pendingCaption = original; captionSettleAt = now + 280; return;
+  // Live CC fallback: every line goes through a queue, so a line that is replaced
+  // before it "settles" is still translated instead of being thrown away.
+  let ccQueue = [], ccBusy = false, ccLastQueued = "";
+  function queueLiveCaption(line) {
+    const text = String(line || "").trim();
+    if (!text || text === ccLastQueued) return;
+    ccLastQueued = text;
+    ccQueue.push(text);
+    if (ccQueue.length > 12) ccQueue.shift();
+    pumpLiveCaptions();
+  }
+  async function pumpLiveCaptions() {
+    if (ccBusy) return;
+    ccBusy = true;
+    try {
+      while (ccQueue.length) {
+        const line = ccQueue.shift();
+        const translated = await translateText(line, true);
+        if (settings.translateSubs) showOverlay(line, translated);
+        if (settings.dubVoice) speakFa(translated);
+      }
+    } finally {
+      ccBusy = false;
     }
-    if (pendingCaption && now >= captionSettleAt) {
-      lastCaptionKey = pendingCaption;
-      const translated = await translateText(pendingCaption, true);
-      if (settings.translateSubs) showOverlay(pendingCaption, translated);
-      if (settings.dubVoice) speakFa(translated);
+  }
+  function handleLiveCaption() {
+    const text = readNativeCaption();
+    if (!text) return;
+    if (text === pendingCaption) {
+      if (Date.now() >= captionSettleAt) queueLiveCaption(text);
+      return;
     }
+    // A new line replaced the one we were waiting on: that one is final now.
+    if (pendingCaption && !isGrowingCaption(pendingCaption, text)) queueLiveCaption(pendingCaption);
+    pendingCaption = text;
+    captionSettleAt = Date.now() + 320;
   }
   function handlePrefetchedCaption() {
     const video = getVideo();
@@ -408,8 +459,20 @@
       activeVideoId = id;
       loadCuesForVideo(id).catch(() => { useLiveFallback = true; setCaptionState("CC را روشن کن"); });
     }
-    if (cueList.length) handlePrefetchedCaption();
+    if (cueList.length) { handlePrefetchedCaption(); maybeRefine(); }
     else if (useLiveFallback) handleLiveCaption();
+  }
+  // Long videos: keep translating a window ahead of the playhead. Without this,
+  // every line past the first 24 cues stayed untranslated.
+  let lastRefineAt = 0;
+  function maybeRefine() {
+    if (!cueList.length) return;
+    const now = Date.now();
+    if (now - lastRefineAt < 4000) return;
+    const engine = settings.translatorEngine || "youtube";
+    if (engine === "youtube" && !cueList.some((c) => !c.fa)) return;
+    lastRefineAt = now;
+    refineAroundPlayhead(loadToken).catch(() => {});
   }
   function tick() { try { handleAds(); } catch (_) {} try { handleCaptions(); } catch (_) {} }
 
@@ -442,7 +505,7 @@
   setInterval(tick, 160);
   startObserver();
   document.addEventListener("yt-navigate-finish", () => {
-    lastCaptionKey = ""; pendingCaption = ""; lastSpoken = "";
+    lastCaptionKey = ""; pendingCaption = ""; lastSpoken = ""; ccQueue = []; ccBusy = false; ccLastQueued = ""; lastRefineAt = 0;
     cueList = []; cueIndex = 0; activeVideoId = ""; captionState = ""; useLiveFallback = false; loadToken += 1;
     adActive = false; boundVideo = null; wasPlayingBeforeAd = false; userPauseRequested = false; hideOverlay();
     const video = getVideo();

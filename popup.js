@@ -10,7 +10,7 @@ const DEFAULTS = {
   skippedCount: 0,
   translatorEngine: "youtube",
   textModel: "gemini-4-hydrogen",
-  liveModel: "gemini-3.5-live-translate-preview"
+  liveModel: "gemini-4-live-translate"
 };
 
 function renderCount(value) {

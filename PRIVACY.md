@@ -1,6 +1,6 @@
 # Privacy Policy — YouTube Farsi (یوتیوب فارسی)
 
-Last updated: 2026-12-05 · Version 1.4.6
+Last updated: 2026-12-05 · Version 1.4.7
 
 <div dir="rtl">
 

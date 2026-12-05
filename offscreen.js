@@ -1,5 +1,5 @@
 (() => {
-  const DEFAULT_MODEL = "gemini-3.5-live-translate-preview";
+  const DEFAULT_MODEL = "gemini-4-live-translate";
   const WS_BASE = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 
   let ws = null;
@@ -123,11 +123,13 @@
         model: liveModel,
         generationConfig: {
           responseModalities: ["AUDIO"],
-          inputAudioTranscription: {},
-          outputAudioTranscription: {},
-          // echoTargetLanguage matches the official Live Translate sample
+          // The API rejects a setup that nests the transcription configs inside
+          // generationConfig; they are siblings of it. translationConfig, on the
+          // other hand, belongs to generationConfig.
           translationConfig: { targetLanguageCode: "fa", echoTargetLanguage: true }
-        }
+        },
+        inputAudioTranscription: {},
+        outputAudioTranscription: {}
       }
     }));
 

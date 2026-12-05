@@ -11,11 +11,11 @@ const DEFAULTS = {
   skippedCount: 0,
   translatorEngine: "youtube",
   textModel: "gemini-4-hydrogen",
-  liveModel: "gemini-3.5-live-translate-preview"
+  liveModel: "gemini-4-live-translate"
 };
 // Defaults only - the popup stores overrides, so a new model id never needs a code change.
 const DEFAULT_TEXT_MODEL = "gemini-4-hydrogen";
-const DEFAULT_LIVE_MODEL = "gemini-3.5-live-translate-preview";
+const DEFAULT_LIVE_MODEL = "gemini-4-live-translate";
 
 chrome.runtime.onInstalled.addListener(async () => {
   const current = await chrome.storage.sync.get(null);
